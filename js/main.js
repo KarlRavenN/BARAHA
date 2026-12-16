@@ -219,15 +219,19 @@ async function startApp() {
 }
 
 // ---- Cloud sync (Stage 2) ----
-// Re-render after data arrived from another device, but never while you are typing or a dialog is open.
+// Re-render after data arrived from another device, but never while you are typing, recording, or a dialog is open.
 function refreshWhenIdle() {
   const typing = document.activeElement?.closest?.('[contenteditable="true"], input, textarea, select');
-  if (typing || document.querySelector('.scrim')) { pendingRefresh = true; return; }
+  const recording = document.querySelector('.recording-indicator, [data-recording="1"]');
+  if (typing || document.querySelector('.scrim') || recording) { pendingRefresh = true; return; }
   pendingRefresh = false;
   refresh();
 }
 document.addEventListener('focusout', () => {
   if (pendingRefresh) setTimeout(() => { if (pendingRefresh) refreshWhenIdle(); }, 600);
+});
+document.addEventListener('baraha:recording-idle', () => {
+  if (pendingRefresh) refreshWhenIdle();
 });
 
 function startSync() {

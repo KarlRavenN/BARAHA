@@ -111,10 +111,29 @@ export function onAuthChange(callback) {
 
 // ── Profile (Batch C) ──────────────────────────────────────────────────────
 
-/** Same rule as registration (auth-screens.js): at least 8 characters. */
+/** Password policy for new accounts, password changes, and password resets. */
 export const PASSWORD_MIN = 8;
-export const passwordProblem = (pw) =>
-  !pw || pw.length < PASSWORD_MIN ? `Password must be at least ${PASSWORD_MIN} characters.` : null;
+
+export function passwordRules(pw) {
+  const value = typeof pw === 'string' ? pw : '';
+  const minLength = value.length >= PASSWORD_MIN;
+  const hasUpper = /[A-Z]/.test(value);
+  const hasNumber = /\d/.test(value);
+  return {
+    minLength,
+    hasUpper,
+    hasNumber,
+    valid: minLength && hasUpper && hasNumber,
+  };
+}
+
+export const passwordProblem = (pw) => {
+  const r = passwordRules(pw);
+  if (!r.minLength) return `Password must be at least ${PASSWORD_MIN} characters.`;
+  if (!r.hasUpper) return 'Password must include at least one uppercase letter.';
+  if (!r.hasNumber) return 'Password must include at least one number.';
+  return null;
+};
 
 /** Save the rapper name shown in the app. Resolves { user, error }. */
 export async function updateDisplayName(name) {
