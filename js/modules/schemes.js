@@ -541,12 +541,15 @@ export async function schemesView(container, { battleId, roundId, editor = null 
       isStartingRec = true;
       stopAndCleanupRecorder();
       resetRecUI();
+      recordStatusEl.dataset.recording = '1';
 
       // Ensure scheme is saved first so we have schemeId
       const saved = await saveCurrentChanges();
       if (!saved) {
         isStartingRec = false;
+        delete recordStatusEl.dataset.recording;
         toast('Please enter a Scheme Title before recording.', 'error');
+        document.dispatchEvent(new CustomEvent('baraha:recording-idle'));
         return;
       }
 
@@ -579,6 +582,7 @@ export async function schemesView(container, { battleId, roundId, editor = null 
           stopAndCleanupRecorder();
           resetRecUI();
           toast('Recording stopped unexpectedly.', 'error');
+          document.dispatchEvent(new CustomEvent('baraha:recording-idle'));
         };
 
         rec.onstop = async () => {
@@ -589,22 +593,26 @@ export async function schemesView(container, { battleId, roundId, editor = null 
           stopAndCleanupRecorder();
           resetRecUI();
 
-          if (!blob.size || !activeScheme?.id) return;
-          const existingCount = (await store.getVoiceNotes({ schemeId: activeScheme.id })).length;
-          const takeTitle = `Flow Take ${existingCount + 1}`;
+          try {
+            if (!blob.size || !activeScheme?.id) return;
+            const existingCount = (await store.getVoiceNotes({ schemeId: activeScheme.id })).length;
+            const takeTitle = `Flow Take ${existingCount + 1}`;
 
-          await store.createVoiceNote({
-            title: takeTitle,
-            durationMs: totalDuration,
-            battleId,
-            roundId,
-            schemeId: activeScheme.id,
-            blob,
-            mimeType: blob.type,
-          });
+            await store.createVoiceNote({
+              title: takeTitle,
+              durationMs: totalDuration,
+              battleId,
+              roundId,
+              schemeId: activeScheme.id,
+              blob,
+              mimeType: blob.type,
+            });
 
-          toast('Flow take saved');
-          loadRecordings();
+            toast('Flow take saved');
+            await loadRecordings();
+          } finally {
+            document.dispatchEvent(new CustomEvent('baraha:recording-idle'));
+          }
         };
 
         rec.start(250);
@@ -682,6 +690,7 @@ export async function schemesView(container, { battleId, roundId, editor = null 
       recordTimerEl.textContent = '00:00';
       recordStatusEl.textContent = 'Ready to record';
       recordStatusEl.classList.remove('recording-indicator');
+      delete recordStatusEl.dataset.recording;
       recordMicBtn.style.display = 'inline-block';
       pauseRecBtn.style.display = 'none';
       resumeRecBtn.style.display = 'none';

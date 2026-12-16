@@ -55,6 +55,10 @@ export function createVoiceRecorder({ getContext = () => ({}), nextTitle = null,
     timerEl.textContent = `${String(Math.floor(secs / 60)).padStart(2, '0')}:${String(secs % 60).padStart(2, '0')}`;
   };
 
+  function notifyRecordingIdle() {
+    document.dispatchEvent(new CustomEvent('baraha:recording-idle'));
+  }
+
   function cleanupSession() {
     if (recordTimer) {
       clearInterval(recordTimer);
@@ -80,6 +84,7 @@ export function createVoiceRecorder({ getContext = () => ({}), nextTitle = null,
     recordStartTime = 0;
     pausedElapsed = 0;
     isRecording = false;
+    delete el.dataset.recording;
   }
 
   function resetUI() {
@@ -105,12 +110,14 @@ export function createVoiceRecorder({ getContext = () => ({}), nextTitle = null,
     isStarting = true;
     cleanupSession();
     resetUI();
+    el.dataset.recording = '1';
 
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       if (destroyed) {
         stream.getTracks().forEach((t) => { try { t.stop(); } catch { /* ignore */ } });
         isStarting = false;
+        delete el.dataset.recording;
         return;
       }
 
@@ -140,6 +147,7 @@ export function createVoiceRecorder({ getContext = () => ({}), nextTitle = null,
         cleanupSession();
         resetUI();
         toast('Recording stopped unexpectedly.', 'error');
+        notifyRecordingIdle();
       };
 
       rec.onstop = async () => {
@@ -151,13 +159,17 @@ export function createVoiceRecorder({ getContext = () => ({}), nextTitle = null,
         cleanupSession();
         resetUI();
 
-        if (destroyed || !blob.size) return;
-        const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-        const title = nextTitle ? nextTitle(time) : `Take (${time})`;
-        const { battleId = null, roundId = null } = getContext();
-        const vn = await store.createVoiceNote({ title, durationMs, battleId, roundId, blob, mimeType: blob.type });
-        toast('Voice note saved');
-        onSaved(vn);
+        try {
+          if (destroyed || !blob.size) return;
+          const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+          const title = nextTitle ? nextTitle(time) : `Take (${time})`;
+          const { battleId = null, roundId = null } = getContext();
+          const vn = await store.createVoiceNote({ title, durationMs, battleId, roundId, blob, mimeType: blob.type });
+          toast('Voice note saved');
+          await onSaved(vn);
+        } finally {
+          notifyRecordingIdle();
+        }
       };
 
       rec.start(250);
@@ -175,6 +187,7 @@ export function createVoiceRecorder({ getContext = () => ({}), nextTitle = null,
       isStarting = false;
       cleanupSession();
       resetUI();
+      notifyRecordingIdle();
       console.error(err);
       if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
         toast('Microphone access denied. Please allow microphone permissions in browser settings.', 'error');
@@ -217,6 +230,7 @@ export function createVoiceRecorder({ getContext = () => ({}), nextTitle = null,
     } else {
       cleanupSession();
       resetUI();
+      notifyRecordingIdle();
     }
   }
 
