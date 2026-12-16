@@ -10,15 +10,18 @@ import * as store from '../core/store.js';
  * @param {()=>{battleId?:string|null, roundId?:string|null}} [opts.getContext]  where new recordings attach
  * @param {()=>string} [opts.nextTitle]  default title for a new take
  * @param {(vn:object)=>void} [opts.onSaved]  called after a recording/import is stored
- * @returns {{ el: HTMLElement, stop: () => void, isRecording: () => boolean, start: () => void }}
+ * @returns {{ el: HTMLElement, stop: () => void, isRecording: () => boolean, start: () => void, destroy: () => void }}
  */
 export function createVoiceRecorder({ getContext = () => ({}), nextTitle = null, onSaved = () => {} } = {}) {
   let mediaRecorder = null;
+  let mediaStream = null;
   let audioChunks = [];
   let recordTimer = null;
   let recordStartTime = 0;
   let pausedElapsed = 0;
   let isRecording = false;
+  let isStarting = false;
+  let destroyed = false;
 
   const timerEl = h('span', { class: 'record-timer' }, '00:00');
   const statusEl = h('span', { class: 'small muted' }, 'Ready to record');
@@ -52,8 +55,38 @@ export function createVoiceRecorder({ getContext = () => ({}), nextTitle = null,
     timerEl.textContent = `${String(Math.floor(secs / 60)).padStart(2, '0')}:${String(secs % 60).padStart(2, '0')}`;
   };
 
+  function cleanupSession() {
+    if (recordTimer) {
+      clearInterval(recordTimer);
+      recordTimer = null;
+    }
+    if (mediaRecorder) {
+      mediaRecorder.ondataavailable = null;
+      mediaRecorder.onstop = null;
+      mediaRecorder.onerror = null;
+      if (mediaRecorder.state !== 'inactive') {
+        try { mediaRecorder.stop(); } catch { /* ignore */ }
+      }
+      mediaRecorder = null;
+    }
+    if (mediaStream) {
+      mediaStream.getTracks().forEach((t) => {
+        t.onended = null;
+        try { t.stop(); } catch { /* ignore */ }
+      });
+      mediaStream = null;
+    }
+    audioChunks = [];
+    recordStartTime = 0;
+    pausedElapsed = 0;
+    isRecording = false;
+  }
+
   function resetUI() {
-    clearInterval(recordTimer);
+    if (recordTimer) {
+      clearInterval(recordTimer);
+      recordTimer = null;
+    }
     timerEl.textContent = '00:00';
     statusEl.textContent = 'Ready to record';
     statusEl.classList.remove('recording-indicator');
@@ -63,35 +96,75 @@ export function createVoiceRecorder({ getContext = () => ({}), nextTitle = null,
   }
 
   async function start() {
-    if (isRecording) return;
+    if (isRecording || isStarting || destroyed) return;
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       toast('Microphone recording is not supported in this browser.', 'error');
       return;
     }
+
+    isStarting = true;
+    cleanupSession();
+    resetUI();
+
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      audioChunks = [];
+      if (destroyed) {
+        stream.getTracks().forEach((t) => { try { t.stop(); } catch { /* ignore */ } });
+        isStarting = false;
+        return;
+      }
+
+      mediaStream = stream;
+      const sessionChunks = [];
+      audioChunks = sessionChunks;
+
       const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus') ? 'audio/webm;codecs=opus'
         : (MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : '');
       const rec = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
       mediaRecorder = rec;
-      rec.ondataavailable = (e) => { if (e.data.size > 0) audioChunks.push(e.data); };
+
+      stream.getTracks().forEach((track) => {
+        track.onended = () => {
+          if (mediaRecorder === rec && rec.state !== 'inactive') {
+            stop();
+          }
+        };
+      });
+
+      rec.ondataavailable = (e) => {
+        if (e.data && e.data.size > 0) sessionChunks.push(e.data);
+      };
+
+      rec.onerror = (err) => {
+        console.error('MediaRecorder error:', err);
+        cleanupSession();
+        resetUI();
+        toast('Recording stopped unexpectedly.', 'error');
+      };
+
       rec.onstop = async () => {
-        stream.getTracks().forEach((t) => t.stop());
-        const durationMs = Date.now() - recordStartTime + pausedElapsed;
-        const blob = new Blob(audioChunks, { type: rec.mimeType || 'audio/webm' });
+        const wasPaused = rec.state === 'paused';
+        const durationMs = Math.max(0, wasPaused ? pausedElapsed : (Date.now() - recordStartTime + pausedElapsed));
+        const blob = new Blob(sessionChunks, { type: rec.mimeType || 'audio/webm' });
+        sessionChunks.length = 0;
+
+        cleanupSession();
+        resetUI();
+
+        if (destroyed || !blob.size) return;
         const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
         const title = nextTitle ? nextTitle(time) : `Take (${time})`;
         const { battleId = null, roundId = null } = getContext();
-        resetUI();
         const vn = await store.createVoiceNote({ title, durationMs, battleId, roundId, blob, mimeType: blob.type });
         toast('Voice note saved');
         onSaved(vn);
       };
+
       rec.start(250);
       recordStartTime = Date.now();
       pausedElapsed = 0;
       isRecording = true;
+      isStarting = false;
       recordTimer = setInterval(updateTimer, 500);
       startBtn.style.display = 'none';
       pauseBtn.style.display = stopBtn.style.display = 'inline-block';
@@ -99,6 +172,9 @@ export function createVoiceRecorder({ getContext = () => ({}), nextTitle = null,
       statusEl.textContent = 'Recording delivery...';
       statusEl.classList.add('recording-indicator');
     } catch (err) {
+      isStarting = false;
+      cleanupSession();
+      resetUI();
       console.error(err);
       if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
         toast('Microphone access denied. Please allow microphone permissions in browser settings.', 'error');
@@ -112,7 +188,10 @@ export function createVoiceRecorder({ getContext = () => ({}), nextTitle = null,
     if (mediaRecorder?.state !== 'recording') return;
     mediaRecorder.pause();
     pausedElapsed += Date.now() - recordStartTime;
-    clearInterval(recordTimer);
+    if (recordTimer) {
+      clearInterval(recordTimer);
+      recordTimer = null;
+    }
     pauseBtn.style.display = 'none';
     resumeBtn.style.display = 'inline-block';
     statusEl.textContent = 'Recording paused';
@@ -130,9 +209,21 @@ export function createVoiceRecorder({ getContext = () => ({}), nextTitle = null,
 
   function stop() {
     if (mediaRecorder && mediaRecorder.state !== 'inactive') {
-      clearInterval(recordTimer);
+      if (recordTimer) {
+        clearInterval(recordTimer);
+        recordTimer = null;
+      }
       mediaRecorder.stop();
+    } else {
+      cleanupSession();
+      resetUI();
     }
+  }
+
+  function destroy() {
+    destroyed = true;
+    cleanupSession();
+    resetUI();
   }
 
   startBtn.onclick = start; pauseBtn.onclick = pause; resumeBtn.onclick = resume; stopBtn.onclick = stop;
@@ -142,5 +233,5 @@ export function createVoiceRecorder({ getContext = () => ({}), nextTitle = null,
       h('div', { class: 'row', style: 'align-items:center; gap: 12px;' }, timerEl, statusEl),
       h('div', { class: 'row', style: 'align-items:center; gap: 8px;' }, startBtn, pauseBtn, resumeBtn, stopBtn, uploadBtn, fileInput)));
 
-  return { el, start, stop, isRecording: () => isRecording };
+  return { el, start, stop, isRecording: () => isRecording, destroy };
 }

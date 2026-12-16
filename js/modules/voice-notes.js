@@ -9,6 +9,8 @@ export async function voiceNotesView(container, { battleId = null, roundId = nul
   let notes = await store.getVoiceNotes({ battleId, roundId, unassignedOnly: isGlobalInbox });
 
   const listEl = h('div', { class: 'stack' });
+  const players = [];
+  function destroyPlayers() { players.splice(0).forEach((p) => p.destroy()); }
 
   async function reload() {
     notes = await store.getVoiceNotes({ battleId, roundId, unassignedOnly: isGlobalInbox });
@@ -25,7 +27,11 @@ export async function voiceNotesView(container, { battleId = null, roundId = nul
   async function renderVoiceCard(vn) {
     const audioRec = await store.getAudioBlob(vn.id);
     // Plays at once if recorded here; shows "Downloading audio…" first if it came from another device
-    const audioEl = renderAudio(audioRec, vn.id, { style: 'width: 100%; margin-top: 8px;' });
+    const audioEl = renderAudio(audioRec, vn.id, {
+      style: 'margin-top: 8px;',
+      durationMs: vn.durationMs || 0,
+      onPlayer: (p) => players.push(p),
+    });
 
     const durationSec = Math.round((vn.durationMs || 0) / 1000);
     const durStr = durationSec > 0 ? `${Math.floor(durationSec / 60)}:${String(durationSec % 60).padStart(2, '0')}` : '0:00';
@@ -98,6 +104,7 @@ export async function voiceNotesView(container, { battleId = null, roundId = nul
   }
 
   async function renderList() {
+    destroyPlayers();
     if (!notes.length) {
       listEl.replaceChildren(
         h('div', { class: 'empty-state-wrap empty' },
@@ -125,7 +132,8 @@ export async function voiceNotesView(container, { battleId = null, roundId = nul
   renderList();
   return {
     destroy: () => {
-      if (recorder.isRecording()) recorder.stop();
+      recorder.destroy();
+      destroyPlayers();
     },
   };
 }
