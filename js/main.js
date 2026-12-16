@@ -219,11 +219,16 @@ async function startApp() {
 }
 
 // ---- Cloud sync (Stage 2) ----
-// Re-render after data arrived from another device, but never while you are typing, recording, or a dialog is open.
+// Re-render after data arrived from another device, but never while you are typing, recording, playing audio, using the mobile tools sheet, or a dialog is open.
 function refreshWhenIdle() {
   const typing = document.activeElement?.closest?.('[contenteditable="true"], input, textarea, select');
   const recording = document.querySelector('.recording-indicator, [data-recording="1"]');
-  if (typing || document.querySelector('.scrim') || recording) { pendingRefresh = true; return; }
+  const playing = document.querySelector('.vp-play.is-playing');
+  const mobileSheetOpen = window.innerWidth <= 768 && document.querySelector('.workspace-supporting:not(.is-collapsed)');
+  if (typing || document.querySelector('.scrim') || recording || playing || mobileSheetOpen) {
+    pendingRefresh = true;
+    return;
+  }
   pendingRefresh = false;
   refresh();
 }
@@ -231,6 +236,9 @@ document.addEventListener('focusout', () => {
   if (pendingRefresh) setTimeout(() => { if (pendingRefresh) refreshWhenIdle(); }, 600);
 });
 document.addEventListener('baraha:recording-idle', () => {
+  if (pendingRefresh) refreshWhenIdle();
+});
+document.addEventListener('baraha:sheet-closed', () => {
   if (pendingRefresh) refreshWhenIdle();
 });
 
