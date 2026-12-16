@@ -141,6 +141,6 @@ export async function voiceInboxView(container) {
 
   await reload();
   return {
-    destroy: () => { if (recorder.isRecording()) recorder.stop(); destroyPlayers(); },
+    destroy: () => { recorder.destroy(); destroyPlayers(); },
   };
 }

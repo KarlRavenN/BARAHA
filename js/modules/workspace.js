@@ -537,6 +537,7 @@ export async function workspaceView(root, { id, round, section = 'rhymes' }) {
       reopenPill.style.display = 'inline-flex';
       togglePanelBtn.textContent = 'Show Supporting Tools ◨';
       placeBubble();
+      document.dispatchEvent(new CustomEvent('baraha:sheet-closed'));
     } else {
       workspaceSupporting.classList.remove('is-collapsed');
       workspaceSupporting.style.display = '';

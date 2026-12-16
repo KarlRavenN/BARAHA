@@ -80,7 +80,9 @@ export async function schemesView(container, { battleId, roundId, editor = null 
   let pausedElapsed = 0;
   let isRecording = false;
   let isPaused = false;
+  let isStartingRec = false;
   let mediaStream = null;
+  const schemePlayers = [];
 
   async function reloadList() {
     const raw = await store.listSchemes({ roundId });
@@ -100,20 +102,31 @@ export async function schemesView(container, { battleId, roundId, editor = null 
       clearInterval(recordTimer);
       recordTimer = null;
     }
-    if (mediaRecorder && mediaRecorder.state !== 'inactive') {
-      try { mediaRecorder.stop(); } catch (e) { /* silent */ }
+    if (mediaRecorder) {
+      mediaRecorder.ondataavailable = null;
+      mediaRecorder.onstop = null;
+      mediaRecorder.onerror = null;
+      if (mediaRecorder.state !== 'inactive') {
+        try { mediaRecorder.stop(); } catch (e) { /* silent */ }
+      }
+      mediaRecorder = null;
     }
     if (mediaStream) {
-      mediaStream.getTracks().forEach((t) => t.stop());
+      mediaStream.getTracks().forEach((t) => {
+        t.onended = null;
+        try { t.stop(); } catch (e) { /* silent */ }
+      });
       mediaStream = null;
     }
-    mediaRecorder = null;
     audioChunks = [];
+    recordStartTime = 0;
+    pausedElapsed = 0;
     isRecording = false;
     isPaused = false;
   }
 
   function cleanupUrls() {
+    schemePlayers.splice(0).forEach((p) => p.destroy());
     for (const url of createdObjectUrls) {
       URL.revokeObjectURL(url);
     }
@@ -441,8 +454,10 @@ export async function schemesView(container, { battleId, roundId, editor = null 
         const audioRec = await store.getAudioBlob(vn.id);
         // Plays at once if recorded here; shows "Downloading audio…" first if it came from another device
         const audioEl = renderAudio(audioRec, vn.id, {
-          style: 'width: 100%; height: 32px; margin-top: 4px;',
+          style: 'margin-top: 6px;',
+          durationMs: vn.durationMs || 0,
           onUrl: (url) => createdObjectUrls.push(url),
+          onPlayer: (p) => schemePlayers.push(p),
         });
 
         const durationSec = Math.round((vn.durationMs || 0) / 1000);
@@ -517,62 +532,95 @@ export async function schemesView(container, { battleId, roundId, editor = null 
     }
 
     async function startRecording() {
+      if (isRecording || isStartingRec) return;
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
         toast('Microphone recording is not supported in this browser.', 'error');
         return;
       }
 
+      isStartingRec = true;
+      stopAndCleanupRecorder();
+      resetRecUI();
+      recordStatusEl.dataset.recording = '1';
+
       // Ensure scheme is saved first so we have schemeId
       const saved = await saveCurrentChanges();
       if (!saved) {
+        isStartingRec = false;
+        delete recordStatusEl.dataset.recording;
         toast('Please enter a Scheme Title before recording.', 'error');
+        document.dispatchEvent(new CustomEvent('baraha:recording-idle'));
         return;
       }
 
       try {
-        mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        audioChunks = [];
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        mediaStream = stream;
+        const sessionChunks = [];
+        audioChunks = sessionChunks;
         const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
           ? 'audio/webm;codecs=opus'
           : (MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : '');
 
-        mediaRecorder = new MediaRecorder(mediaStream, mimeType ? { mimeType } : undefined);
+        const rec = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
+        mediaRecorder = rec;
 
-        mediaRecorder.ondataavailable = (e) => {
-          if (e.data.size > 0) audioChunks.push(e.data);
+        stream.getTracks().forEach((track) => {
+          track.onended = () => {
+            if (mediaRecorder === rec && rec.state !== 'inactive') {
+              stopRecording();
+            }
+          };
+        });
+
+        rec.ondataavailable = (e) => {
+          if (e.data && e.data.size > 0) sessionChunks.push(e.data);
         };
 
-        mediaRecorder.onstop = async () => {
-          if (mediaStream) {
-            mediaStream.getTracks().forEach((t) => t.stop());
-            mediaStream = null;
-          }
-          const totalDuration = Date.now() - recordStartTime + pausedElapsed;
-          const blob = new Blob(audioChunks, { type: mediaRecorder?.mimeType || 'audio/webm' });
-
-          const existingCount = (await store.getVoiceNotes({ schemeId: activeScheme.id })).length;
-          const takeTitle = `Flow Take ${existingCount + 1}`;
-
-          await store.createVoiceNote({
-            title: takeTitle,
-            durationMs: totalDuration,
-            battleId,
-            roundId,
-            schemeId: activeScheme.id,
-            blob,
-            mimeType: blob.type,
-          });
-
-          toast('Flow take saved');
+        rec.onerror = (err) => {
+          console.error('Scheme MediaRecorder error:', err);
+          stopAndCleanupRecorder();
           resetRecUI();
-          loadRecordings();
+          toast('Recording stopped unexpectedly.', 'error');
+          document.dispatchEvent(new CustomEvent('baraha:recording-idle'));
         };
 
-        mediaRecorder.start(250);
+        rec.onstop = async () => {
+          const totalDuration = Math.max(0, isPaused ? pausedElapsed : (Date.now() - recordStartTime + pausedElapsed));
+          const blob = new Blob(sessionChunks, { type: rec.mimeType || 'audio/webm' });
+          sessionChunks.length = 0;
+
+          stopAndCleanupRecorder();
+          resetRecUI();
+
+          try {
+            if (!blob.size || !activeScheme?.id) return;
+            const existingCount = (await store.getVoiceNotes({ schemeId: activeScheme.id })).length;
+            const takeTitle = `Flow Take ${existingCount + 1}`;
+
+            await store.createVoiceNote({
+              title: takeTitle,
+              durationMs: totalDuration,
+              battleId,
+              roundId,
+              schemeId: activeScheme.id,
+              blob,
+              mimeType: blob.type,
+            });
+
+            toast('Flow take saved');
+            await loadRecordings();
+          } finally {
+            document.dispatchEvent(new CustomEvent('baraha:recording-idle'));
+          }
+        };
+
+        rec.start(250);
         recordStartTime = Date.now();
         pausedElapsed = 0;
         isRecording = true;
         isPaused = false;
+        isStartingRec = false;
         recordTimer = setInterval(updateRecTimer, 500);
 
         recordMicBtn.style.display = 'none';
@@ -582,6 +630,9 @@ export async function schemesView(container, { battleId, roundId, editor = null 
         recordStatusEl.textContent = 'Recording delivery cadence…';
         recordStatusEl.classList.add('recording-indicator');
       } catch (err) {
+        isStartingRec = false;
+        stopAndCleanupRecorder();
+        resetRecUI();
         console.error(err);
         if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
           toast('Microphone permission denied. Allow mic access in browser settings.', 'error');
@@ -595,7 +646,10 @@ export async function schemesView(container, { battleId, roundId, editor = null 
       if (mediaRecorder && mediaRecorder.state === 'recording') {
         mediaRecorder.pause();
         pausedElapsed += Date.now() - recordStartTime;
-        clearInterval(recordTimer);
+        if (recordTimer) {
+          clearInterval(recordTimer);
+          recordTimer = null;
+        }
         isPaused = true;
         pauseRecBtn.style.display = 'none';
         resumeRecBtn.style.display = 'inline-block';
@@ -617,16 +671,26 @@ export async function schemesView(container, { battleId, roundId, editor = null 
 
     function stopRecording() {
       if (mediaRecorder && mediaRecorder.state !== 'inactive') {
-        clearInterval(recordTimer);
+        if (recordTimer) {
+          clearInterval(recordTimer);
+          recordTimer = null;
+        }
         mediaRecorder.stop();
+      } else {
+        stopAndCleanupRecorder();
+        resetRecUI();
       }
     }
 
     function resetRecUI() {
-      clearInterval(recordTimer);
+      if (recordTimer) {
+        clearInterval(recordTimer);
+        recordTimer = null;
+      }
       recordTimerEl.textContent = '00:00';
       recordStatusEl.textContent = 'Ready to record';
       recordStatusEl.classList.remove('recording-indicator');
+      delete recordStatusEl.dataset.recording;
       recordMicBtn.style.display = 'inline-block';
       pauseRecBtn.style.display = 'none';
       resumeRecBtn.style.display = 'none';

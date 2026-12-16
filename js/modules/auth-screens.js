@@ -7,6 +7,7 @@ import { checkEmail } from '../core/email-check.js';
 import {
   signUp, signIn, verifyOtp, resendOtp,
   forgotPassword, updatePassword,
+  passwordRules, passwordProblem,
 } from '../core/auth.js';
 
 // ── Helpers ────────────────────────────────────────────────────────────────
@@ -247,6 +248,32 @@ function authBackBtn(onClick) {
   }));
 }
 
+function createPasswordChecklist() {
+  const items = [
+    { key: 'minLength', label: 'Minimum 8 characters' },
+    { key: 'hasUpper', label: 'At least one uppercase letter' },
+    { key: 'hasNumber', label: 'At least one number' },
+  ].map((item) => {
+    const icon = h('span', { class: 'auth-pw-rule-icon', 'aria-hidden': 'true' }, '○');
+    const row = h('li', { class: 'auth-pw-rule' }, icon, h('span', {}, item.label));
+    return { ...item, icon, row };
+  });
+
+  const el = h('ul', { class: 'auth-pw-checklist', 'aria-live': 'polite' }, items.map((i) => i.row));
+
+  function update(pw) {
+    const r = passwordRules(pw);
+    for (const item of items) {
+      const met = Boolean(r[item.key]);
+      item.icon.textContent = met ? '✓' : '○';
+      item.row.classList.toggle('is-met', met);
+    }
+    return r.valid;
+  }
+
+  return { el, update };
+}
+
 export function renderRegister(onDone) {
   let pendingEmail = '';
 
@@ -276,6 +303,18 @@ export function renderRegister(onDone) {
     'aria-required': 'true',
   });
 
+  const checklist = createPasswordChecklist();
+  const submitBtn = h('button', {
+    type: 'submit', class: 'auth-btn', 'data-label': 'Create account', disabled: true,
+  }, 'Create account');
+
+  const pwField = passwordField('password', 'Password', 'Minimum 8 characters');
+  const pwInput = pwField.querySelector('input');
+  pwInput.addEventListener('input', () => {
+    submitBtn.disabled = !checklist.update(pwInput.value);
+  });
+  pwField.appendChild(checklist.el);
+
   const wrap = authShell(
       authBackBtn(() => onDone('login')),
       h('h1', { class: 'auth-title' }, 'Create account'),
@@ -295,7 +334,8 @@ export function renderRegister(onDone) {
             showEmailHint(e.target.email);
             return showError(wrap, emailCheck.message);
           }
-          if (password.length < 8) return showError(wrap, 'Password must be at least 8 characters.');
+          const pwErr = passwordProblem(password);
+          if (pwErr) return showError(wrap, pwErr);
           if (!termsCheckbox.checked) {
             termsCheckbox.focus();
             return showError(wrap, 'Please agree to the Terms & Conditions and Privacy Policy.');
@@ -316,6 +356,7 @@ export function renderRegister(onDone) {
           h('label', { for: 'display_name' }, 'Enter Rap Name:'),
           h('input', {
             type: 'text', id: 'display_name', name: 'display_name',
+            placeholder: 'Your stage name',
             class: 'auth-input', autocomplete: 'nickname',
           })
         ),
@@ -330,7 +371,7 @@ export function renderRegister(onDone) {
           }),
           emailHint
         ),
-        passwordField('password', 'Password', 'At least 8 characters'),
+        pwField,
         h('label', { class: 'auth-terms-row', for: 'agree_terms' },
           termsCheckbox,
           h('span', { class: 'auth-terms-text' },
@@ -349,9 +390,7 @@ export function renderRegister(onDone) {
             '.'
           )
         ),
-        h('button', {
-          type: 'submit', class: 'auth-btn', 'data-label': 'Create account',
-        }, 'Create account')
+        submitBtn
       ),
       h('p', { class: 'auth-switch' },
         'Already have an account? ',
@@ -540,6 +579,18 @@ export function renderForgotPassword(onDone) {
 // ── Reset password screen ──────────────────────────────────────────────────
 
 export function renderResetPassword(onDone) {
+  const checklist = createPasswordChecklist();
+  const submitBtn = h('button', {
+    type: 'submit', class: 'auth-btn', 'data-label': 'Set new password', disabled: true,
+  }, 'Set new password');
+
+  const pwField = passwordField('password', 'New password', 'Minimum 8 characters');
+  const pwInput = pwField.querySelector('input');
+  pwInput.addEventListener('input', () => {
+    submitBtn.disabled = !checklist.update(pwInput.value);
+  });
+  pwField.appendChild(checklist.el);
+
   const wrap = authShell(
       h('h1', { class: 'auth-title' }, 'New password'),
       h('p', { class: 'auth-sub' }, 'Choose a strong new password'),
@@ -551,7 +602,8 @@ export function renderResetPassword(onDone) {
           const password = e.target.password.value;
           const confirm = e.target.confirm.value;
 
-          if (password.length < 8) return showError(wrap, 'Password must be at least 8 characters.');
+          const pwErr = passwordProblem(password);
+          if (pwErr) return showError(wrap, pwErr);
           if (password !== confirm) return showError(wrap, 'Passwords don\'t match.');
 
           const btn = e.target.querySelector('button[type=submit]');
@@ -563,11 +615,9 @@ export function renderResetPassword(onDone) {
           onDone('password-updated');
         },
       },
-        passwordField('password', 'New password', 'At least 8 characters'),
+        pwField,
         passwordField('confirm', 'Confirm new password', 'Type it again'),
-        h('button', {
-          type: 'submit', class: 'auth-btn', 'data-label': 'Set new password',
-        }, 'Set new password')
+        submitBtn
       )
   );
 
