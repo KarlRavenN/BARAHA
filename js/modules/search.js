@@ -1,4 +1,4 @@
-import { h } from '../core/ui.js';
+import { h, skeleton } from '../core/ui.js';
 import { backButton } from '../components/back-button.js';
 import * as store from '../core/store.js';
 import { htmlToPlain, highlightParts } from '../core/search-text.js';
@@ -34,15 +34,15 @@ export async function searchView(root) {
       return;
     }
 
-    resultsContainer.replaceChildren(h('div', { class: 'small muted' }, 'Scanning workspace records...'));
+    resultsContainer.replaceChildren(skeleton(3, 'skeleton-card'));
     const { results, total } = await store.globalSearch(q);
 
     if (total === 0) {
       resultsContainer.replaceChildren(
-        h('div', { class: 'empty-state-wrap empty' },
-          h('div', { class: 'empty-state-icon' }, '❌'),
-          h('div', { class: 'empty-state-title' }, 'No Matches Found'),
-          h('div', { class: 'empty-state-desc' }, `Zero records matching "${q}" in active battles, notes, or drafts.`)
+        h('div', { class: 'empty-state-wrap empty fade-in' },
+          h('div', { class: 'empty-state-icon' }, '🔍'),
+          h('div', { class: 'empty-state-title' }, 'No matches found.'),
+          h('div', { class: 'empty-state-desc' }, 'Try another keyword.')
         )
       );
       return;
@@ -85,7 +85,7 @@ export async function searchView(root) {
     for (const [groupName, items] of Object.entries(groups)) {
       if (items.length > 0) {
         groupSections.push(
-          h('div', { class: 'search-group' },
+          h('div', { class: 'search-group fade-in' },
             h('div', { class: 'search-group-header' }, `${groupName} (${items.length})`),
             h('div', { class: 'list', style: 'border-top: none;' }, items.map(renderItem))
           )

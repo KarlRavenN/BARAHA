@@ -1,4 +1,4 @@
-import { h, toast, confirmDialog } from '../core/ui.js';
+import { h, toast, confirmDialog, skeleton } from '../core/ui.js';
 import { backButton } from '../components/back-button.js';
 import { go } from '../core/router.js';
 import { timeAgo, formatDate, getBattleCountdown } from '../core/util.js';
@@ -76,6 +76,8 @@ function makeSearchMagnifierSvg() {
 }
 
 export async function dashboardView(root) {
+  root.replaceChildren(h('div', { class: 'page' },
+    h('div', { class: 'stack', style: 'padding-top: 12px;' }, skeleton(3, 'skeleton-card'))));
   const d = await store.getDashboardData();
   const allBattles = d.activeBattles || [];
   const archivedBattles = d.archivedBattles || [];
@@ -521,21 +523,21 @@ export async function dashboardView(root) {
     h('span', { class: 'wall-group-tag' }, '📦 ARCHIVED FLYERS')
   );
 
-  const emptyFilterMsg = h('div', { class: 'wall-empty-filter-wrap empty' },
-    h('div', { class: 'empty-state-title' }, 'Nothing on the wall matches that'),
-    h('div', { class: 'empty-state-desc faint' }, 'Try checking a different status or searching by opponent, league or venue.')
+  const emptyFilterMsg = h('div', { class: 'wall-empty-filter-wrap empty fade-in' },
+    h('div', { class: 'empty-state-title' }, 'No matches found.'),
+    h('div', { class: 'empty-state-desc faint' }, 'Try another filter or keyword.')
   );
 
-  const emptyArchiveMsg = h('div', { class: 'empty-state-wrap empty' },
+  const emptyArchiveMsg = h('div', { class: 'empty-state-wrap empty fade-in' },
     h('div', { class: 'empty-state-icon' }, '📦'),
-    h('div', { class: 'empty-state-title' }, 'Archive is empty'),
-    h('div', { class: 'empty-state-desc faint' }, 'Completed or retired battles you archive from card menus will hang here.')
+    h('div', { class: 'empty-state-title' }, 'Archive is empty.'),
+    h('div', { class: 'empty-state-desc faint' }, 'Archived battles will appear here.')
   );
 
-  const emptyWallMsg = h('div', { class: 'empty-state-wrap empty' },
+  const emptyWallMsg = h('div', { class: 'empty-state-wrap empty fade-in' },
     h('div', { class: 'empty-state-icon wall-empty-brick' }, makeWallTagBrickSvg(44)),
-    h('div', { class: 'empty-state-title' }, "The wall's empty"),
-    h('div', { class: 'empty-state-desc' }, 'Tape up your first battle flyer. Create your battle structure and write your bars.'),
+    h('div', { class: 'empty-state-title' }, 'No battles yet.'),
+    h('div', { class: 'empty-state-desc' }, 'Start your first battle.'),
     h('button', { class: 'primary', onclick: quickCreateBattle }, 'New battle')
   );
 

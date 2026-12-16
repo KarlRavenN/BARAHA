@@ -308,7 +308,7 @@ button.ghost:active, .btn.ghost:active, a.ghost:active {
 
 button.danger { color: var(--danger); border-color: rgba(242, 97, 97, 0.3); }
 button.danger:hover { border-color: var(--danger); background: rgba(220, 38, 38, 0.15); transform: translateY(-1px); }
-:focus-visible { outline: 2px solid #8E2A22; outline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--red-text); outline-offset: 2px; box-shadow: 0 0 0 3px rgba(196, 18, 18, 0.22); }
 
 input, select, textarea {
   font: inherit;
@@ -1673,8 +1673,10 @@ body.is-resizing .divider-handle { background: var(--red); }
 .supporting-collapse-btn:hover { color: var(--text); background: var(--surface); }
 .supporting-content { flex: 1; min-height: 0; overflow-y: auto; padding: var(--s4); }
 
-.workspace-reopen-pill { position: absolute; top: -38px; right: 0; z-index: 50; background: var(--surface-2); border: 1px solid var(--line); color: var(--text-dim); padding: 6px 14px; border-radius: 99px; font-size: 12px; font-weight: 500; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 4px 12px rgba(0,0,0,0.3); transition: all 0.2s ease; }
-.workspace-reopen-pill:hover { border-color: var(--red); color: var(--white); background: var(--surface); transform: translateY(-1px); }
+.workspace-reopen-pill { position: static; z-index: 5; background: var(--surface-2); border: 1px solid var(--line); color: var(--text-dim); height: 30px; padding: 0 9px; border-radius: var(--radius-sm); font-size: 12px; font-weight: 500; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; flex-shrink: 0; box-shadow: 0 1px 4px rgba(0,0,0,0.25); transition: border-color 180ms ease, color 180ms ease, background-color 180ms ease, box-shadow 180ms ease, opacity 200ms ease; }
+.workspace-reopen-pill:hover { border-color: var(--red); color: var(--white); background: var(--surface-3); }
+.workspace-reopen-pill .pill-label-desktop { display: none; }
+.workspace-reopen-pill .tools-bubble-icon { width: 18px; height: 18px; display: block; pointer-events: none; }
 
 /* Compact Rhyme Bank */
 .rhyme-bank-panel.compact { margin-top: 12px; border-radius: var(--radius); }
@@ -1689,7 +1691,7 @@ body.is-resizing .divider-handle { background: var(--red); }
   .workspace-split { flex-direction: column; min-height: auto; }
   .workspace-divider { display: none !important; }
   .workspace-supporting { width: 100% !important; min-height: 400px; margin-top: var(--s4); }
-  .workspace-reopen-pill { position: static; margin-bottom: 8px; }
+  .workspace-reopen-pill { position: static; margin-bottom: 0; }
 }
 
 /* line checker */
@@ -2532,13 +2534,18 @@ html, body {
 /* Nav Drawer styles on mobile (< 768px) */
 .mobile-nav-burger-btn {
   display: none;
-  background: none;
-  border: 1px solid var(--line);
+  background: transparent;
+  border: none;
+  border-radius: 0;
   color: var(--white);
-  font-size: 20px;
-  padding: 6px 12px;
-  border-radius: var(--radius);
+  padding: 0;
   cursor: pointer;
+}
+.nav-version {
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+  opacity: 0.55;
+  margin-top: 4px;
 }
 .mobile-nav-close-btn {
   display: none;
@@ -2609,14 +2616,23 @@ html, body {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 38px;
-    height: 38px;
+    width: 44px;
+    height: 44px;
+    margin-right: -8px;
     padding: 0;
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    background: var(--surface-2);
-    border-radius: 6px;
+    border: none;
+    background: transparent;
+    border-radius: 0;
+    box-shadow: none;
     color: var(--white);
-    font-size: 18px;
+    filter: drop-shadow(0 1px 4px rgba(0, 0, 0, 0.85)) drop-shadow(0 0 6px rgba(255, 255, 255, 0.14));
+    transition: opacity 180ms ease, filter 180ms ease, transform 180ms ease;
+  }
+  .mobile-nav-burger-btn:hover,
+  .mobile-nav-burger-btn:active {
+    background: transparent;
+    box-shadow: none;
+    filter: drop-shadow(0 1px 4px rgba(0, 0, 0, 0.9)) drop-shadow(0 0 8px rgba(196, 18, 18, 0.45));
   }
 
   /* Hide default vertical nav links inside top bar */
@@ -2660,12 +2676,17 @@ html, body {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 36px;
-    height: 36px;
+    width: 44px;
+    height: 44px;
     border-radius: 6px;
     background: var(--surface-2);
     border: 1px solid var(--line);
     color: var(--text-dim);
+  }
+  .ghost.small-btn,
+  .round-tab,
+  .wall-chip {
+    min-height: 36px;
   }
   #nav.drawer-open .nav-links-wrap {
     display: flex;
@@ -3773,30 +3794,40 @@ a.vi-battle:hover { color: var(--red-text); text-decoration: underline; }
 /* =========================================================================
    PHONE TOOLS BUBBLE (wrench): draggable, snaps to an edge, tucks 25% away
    ========================================================================= */
+@keyframes tools-bubble-breathe {
+  0%, 100% {
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55), 0 0 10px rgba(166, 0, 0, 0.32);
+  }
+  50% {
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.7), 0 0 16px rgba(196, 18, 18, 0.55);
+  }
+}
 @media (max-width: 768px) {
   .workspace-reopen-pill.tools-bubble {
     position: fixed; top: 0; left: 0; z-index: 60;
     width: 52px; height: 52px; padding: 0; margin: 0; border-radius: 50%;
     justify-content: center; background: #E8E2D6; border: 2px solid #A60000;
     box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55), 0 0 10px rgba(166, 0, 0, 0.35);
-    opacity: 0.72; touch-action: none; user-select: none; -webkit-user-select: none;
-    transition: left 0.28s cubic-bezier(.2,.9,.3,1), opacity 0.2s ease;
+    opacity: 0.78; touch-action: none; user-select: none; -webkit-user-select: none;
+    transition: left 0.28s cubic-bezier(.2,.9,.3,1), opacity 220ms ease, box-shadow 220ms ease;
+    animation: tools-bubble-breathe 4s ease-in-out infinite;
     -webkit-tap-highlight-color: transparent;
   }
-  .workspace-reopen-pill.tools-bubble:hover { transform: none; }
-  .workspace-reopen-pill.tools-bubble .pill-label-desktop { display: none; }
-  .workspace-reopen-pill.tools-bubble .tools-bubble-icon { width: 30px; height: 30px; display: block; pointer-events: none; }
+  .workspace-reopen-pill.tools-bubble.is-idle { opacity: 0.6; }
+  .workspace-reopen-pill.tools-bubble:hover,
   .workspace-reopen-pill.tools-bubble:active,
   .workspace-reopen-pill.tools-bubble:focus-visible { opacity: 1; }
-  .workspace-reopen-pill.tools-bubble.is-tucked { opacity: 0.55; }
-  .workspace-reopen-pill.tools-bubble.is-dragging { transition: none; opacity: 1; cursor: grabbing; }
+  .workspace-reopen-pill.tools-bubble .pill-label-desktop { display: none; }
+  .workspace-reopen-pill.tools-bubble .tools-bubble-icon { width: 30px; height: 30px; display: block; pointer-events: none; }
+  .workspace-reopen-pill.tools-bubble.is-tucked { opacity: 0.55; animation: none; }
+  .workspace-reopen-pill.tools-bubble.is-dragging { transition: none; animation: none; opacity: 1; cursor: grabbing; }
   .workspace-reopen-pill.tools-bubble:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
   .supporting-head { touch-action: none; }
   .supporting-back-btn img { width: 28px; height: 28px; display: block; pointer-events: none; }
   .supporting-back-btn { padding: 4px 6px; line-height: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .workspace-reopen-pill.tools-bubble { transition: opacity 0.2s ease; }
+  .workspace-reopen-pill.tools-bubble { transition: opacity 0.2s ease; animation: none; }
 }
 
 /* Email hint under the sign-up field */

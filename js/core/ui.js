@@ -44,9 +44,12 @@ export function toast(message, kind = 'info') {
   setTimeout(() => removeAnimated(t), kind === 'error' ? 6000 : 2600);
 }
 
-function openModal(content) {
+export function openModal(content, opts = {}) {
   const overlay = document.getElementById('overlay');
-  const scrim = h('div', { class: 'scrim' }, h('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true' }, content));
+  const scrimClass = opts.topLayer ? 'scrim scrim-top' : 'scrim';
+  const modalAttrs = { class: opts.modalClass ? `modal ${opts.modalClass}` : 'modal', role: 'dialog', 'aria-modal': 'true' };
+  if (opts.labelledBy) modalAttrs['aria-labelledby'] = opts.labelledBy;
+  const scrim = h('div', { class: scrimClass }, h('div', modalAttrs, content));
   const close = () => { removeAnimated(scrim, 180); document.removeEventListener('keydown', onKey); };
   const onKey = (e) => { if (e.key === 'Escape') { close(); scrim._onCancel?.(); } };
   scrim.addEventListener('mousedown', (e) => { if (e.target === scrim) { close(); scrim._onCancel?.(); } });

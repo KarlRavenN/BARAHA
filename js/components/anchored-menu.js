@@ -19,10 +19,20 @@ export function anchorMenu(menu, trigger, { onDetach } = {}) {
   let frame = 0;
   let done = false;
 
+  const onKey = (e) => {
+    if (e.key === 'Escape') {
+      menu.remove();
+      detach();
+      trigger.focus?.();
+    }
+  };
+  document.addEventListener('keydown', onKey);
+
   const detach = () => {
     if (done) return;
     done = true;
     cancelAnimationFrame(frame);
+    document.removeEventListener('keydown', onKey);
     onDetach?.();
   };
 

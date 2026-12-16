@@ -2,7 +2,7 @@
 // All screens match the BARAHA underground theme.
 // Mounted by main.js before the router starts when no session exists.
 
-import { h } from '../core/ui.js';
+import { h, openModal } from '../core/ui.js';
 import { checkEmail } from '../core/email-check.js';
 import {
   signUp, signIn, verifyOtp, resendOtp,
@@ -182,8 +182,57 @@ function authShell(...cardChildren) {
   return h('div', { class: 'auth-screen' },
     sprayDefs(),
     wallColumn(),
-    h('div', { class: 'auth-panel' }, sprayCard(cardChildren))
+    h('div', { class: 'auth-panel' }, sprayCard(cardChildren)),
+    h('div', { class: 'auth-version' },
+      h('span', { class: 'auth-version-name' }, 'BARAHA'),
+      h('span', { class: 'auth-version-num' }, 'Version 1.0')
+    )
   );
+}
+
+function openLegalModal(kind) {
+  const isTerms = kind === 'terms';
+  const title = isTerms ? 'Terms & Conditions' : 'Privacy Policy';
+  const sections = isTerms
+    ? [
+        ['1. Your Material', 'Every bar, scheme, battle note, and voice recording you write or record in BARAHA belongs to you. We never claim ownership over your creative work.'],
+        ['2. Acceptable Use', 'Use BARAHA respectfully and lawfully. Do not attempt to disrupt the service, bypass security controls, or access another user’s workspace.'],
+        ['3. Offline-First & Sync', 'BARAHA stores your workspace locally on your device first and syncs to your account when online. Keep backups of critical battle material.'],
+        ['4. Updates', 'We may update these terms as BARAHA evolves. Continued use of the workspace constitutes acceptance of the updated terms.'],
+      ]
+    : [
+        ['1. What We Collect', 'We collect your email address and rap name to authenticate your account and sync your workspace across devices.'],
+        ['2. Local & Cloud Storage', 'Your rounds, drafts, schemes, and voice recordings are stored locally in your browser and synced securely to your personal account storage.'],
+        ['3. No Selling of Data', 'BARAHA does not sell your personal information or share your unreleased bars with third parties.'],
+        ['4. Account Control', 'You can export a full backup of your data or delete your account and cloud data at any time from your Profile settings.'],
+      ];
+
+  let closeFn = () => {};
+  const closeBtn = h('button', {
+    type: 'button',
+    class: 'primary',
+    onclick: () => closeFn(),
+  }, 'Close');
+
+  const body = h('div', { class: 'legal-modal-content' },
+    h('div', { class: 'legal-modal-header' },
+      h('span', { class: 'legal-modal-kicker' }, 'BARAHA · VERSION 1.0'),
+      h('h2', { id: 'legalModalTitle' }, title)
+    ),
+    h('div', { class: 'legal-modal-body' },
+      ...sections.map(([heading, text]) =>
+        h('div', { class: 'legal-section' },
+          h('h3', {}, heading),
+          h('p', {}, text)
+        )
+      )
+    ),
+    h('div', { class: 'actions' }, closeBtn)
+  );
+
+  const { close } = openModal(body, { topLayer: true, modalClass: 'legal-modal', labelledBy: 'legalModalTitle' });
+  closeFn = close;
+  closeBtn.focus();
 }
 
 // ── Register screen ────────────────────────────────────────────────────────
@@ -246,6 +295,14 @@ export function renderRegister(onDone) {
     emailHint.replaceChildren(...children);
   }
 
+  const termsCheckbox = h('input', {
+    type: 'checkbox',
+    id: 'agree_terms',
+    name: 'agree_terms',
+    class: 'auth-terms-checkbox',
+    'aria-required': 'true',
+  });
+
   const checklist = createPasswordChecklist();
   const submitBtn = h('button', {
     type: 'submit', class: 'auth-btn', 'data-label': 'Create account', disabled: true,
@@ -279,6 +336,10 @@ export function renderRegister(onDone) {
           }
           const pwErr = passwordProblem(password);
           if (pwErr) return showError(wrap, pwErr);
+          if (!termsCheckbox.checked) {
+            termsCheckbox.focus();
+            return showError(wrap, 'Please agree to the Terms & Conditions and Privacy Policy.');
+          }
 
           const btn = e.target.querySelector('button[type=submit]');
           setLoading(btn, true);
@@ -311,6 +372,24 @@ export function renderRegister(onDone) {
           emailHint
         ),
         pwField,
+        h('label', { class: 'auth-terms-row', for: 'agree_terms' },
+          termsCheckbox,
+          h('span', { class: 'auth-terms-text' },
+            'I agree to the ',
+            h('button', {
+              type: 'button',
+              class: 'auth-link-btn',
+              onclick: (e) => { e.preventDefault(); e.stopPropagation(); openLegalModal('terms'); },
+            }, 'Terms & Conditions'),
+            ' and ',
+            h('button', {
+              type: 'button',
+              class: 'auth-link-btn',
+              onclick: (e) => { e.preventDefault(); e.stopPropagation(); openLegalModal('privacy'); },
+            }, 'Privacy Policy'),
+            '.'
+          )
+        ),
         submitBtn
       ),
       h('p', { class: 'auth-switch' },
@@ -430,11 +509,11 @@ export function renderLogin(onDone) {
           h('label', { for: 'email' }, 'Email'),
           h('input', {
             type: 'email', id: 'email', name: 'email',
-            placeholder: 'your@email.com', class: 'auth-input',
+            placeholder: 'Enter your email', class: 'auth-input',
             autocomplete: 'email',
           })
         ),
-        passwordField('password', 'Password'),
+        passwordField('password', 'Password', 'Enter your password'),
         h('div', { class: 'auth-forgot-row' },
           h('a', {
             href: '#', class: 'auth-link',
@@ -481,7 +560,7 @@ export function renderForgotPassword(onDone) {
           h('label', { for: 'email' }, 'Email'),
           h('input', {
             type: 'email', id: 'email', name: 'email',
-            placeholder: 'your@email.com', class: 'auth-input',
+            placeholder: 'Enter your email', class: 'auth-input',
             autocomplete: 'email',
           })
         ),

@@ -3,6 +3,7 @@ import { setBackend, migrateRoundsAndDrafts, setAudioFetcher } from './core/stor
 import { route, startRouter, refresh } from './core/router.js';
 import { initNavHistory } from './core/nav-history.js';
 import { h } from './core/ui.js';
+import { iconEl } from './components/icons.js';
 import { dashboardView } from './modules/dashboard.js';
 import { workspaceView } from './modules/workspace.js';
 import { opponentsView } from './modules/opponents.js';
@@ -62,6 +63,7 @@ function drawNav(path) {
   const toggleDrawer = (forceState = null) => {
     isDrawerOpen = forceState !== null ? forceState : !isDrawerOpen;
     nav.classList.toggle('drawer-open', isDrawerOpen);
+    burgerBtn.setAttribute('aria-expanded', String(isDrawerOpen));
     let backdrop = document.getElementById('mobileNavBackdrop');
     if (!backdrop) {
       backdrop = document.createElement('div');
@@ -76,12 +78,13 @@ function drawNav(path) {
   const burgerBtn = h('button', {
     class: 'mobile-nav-burger-btn',
     title: 'Toggle Navigation Menu',
-    'aria-label': 'Toggle Navigation',
+    'aria-label': 'Open navigation menu',
+    'aria-expanded': 'false',
     onclick: (e) => {
       e.stopPropagation();
       toggleDrawer();
     },
-  }, '☰');
+  }, iconEl('menu', 24));
 
   const closeBtn = h('button', {
     class: 'mobile-nav-close-btn',
@@ -124,7 +127,8 @@ function drawNav(path) {
     ),
     h('div', { class: 'nav-footer' },
       ...(accountSection ? [accountSection] : []),
-      h('div', { class: 'nav-credo faint' }, '"Every bar is a card."')
+      h('div', { class: 'nav-credo faint' }, '"Every bar is a card."'),
+      h('div', { class: 'nav-version faint' }, 'BARAHA · Version 1.0')
     )
   );
 }
