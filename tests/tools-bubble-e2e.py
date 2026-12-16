@@ -43,7 +43,7 @@ try:
         pg.get_by_text('Use this').click(); chk('"Use this" fixes the address', pg.input_value('#email') == 'karl@gmail.com')
         pg.fill('#email', 'karl@example-company.xyz'); pg.locator('#email').blur(); pg.fill('#password', 'longenough1'); pg.locator('form button[type=submit]').click(); pg.wait_for_timeout(300)
         chk('unknown provider blocks sign-up with a message', pg.locator('.auth-error, [role=alert]').count() > 0 and pg.locator('.auth-form').count() == 1 and 'not a supported email provider' in pg.content())
-        pg.fill('#email', 'karl@yahoo.com'); pg.locator('form button[type=submit]').click(); pg.wait_for_timeout(500)
+        pg.fill('#email', 'karl@yahoo.com'); pg.check('#agree_terms'); pg.locator('form button[type=submit]').click(); pg.wait_for_timeout(500)
         chk('common provider goes on to the code screen', 'Check your email' in pg.content())
         ctx.close()
 

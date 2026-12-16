@@ -1,4 +1,4 @@
-import { h, toast, confirmDialog, formDialog, download } from '../core/ui.js';
+import { h, toast, confirmDialog, formDialog, download, skeleton } from '../core/ui.js';
 import { backButton } from '../components/back-button.js';
 import { formatDate } from '../core/util.js';
 import * as store from '../core/store.js';
@@ -6,9 +6,8 @@ import { renderAudio, blobFor } from '../components/audio-player.js';
 import { createVoiceRecorder } from '../components/voice-recorder.js';
 
 export async function voiceNotesView(container, { battleId = null, roundId = null, isGlobalInbox = false } = {}) {
-  let notes = await store.getVoiceNotes({ battleId, roundId, unassignedOnly: isGlobalInbox });
-
-  const listEl = h('div', { class: 'stack' });
+  let notes = [];
+  const listEl = h('div', { class: 'stack' }, skeleton(2, 'skeleton-card'));
 
   async function reload() {
     notes = await store.getVoiceNotes({ battleId, roundId, unassignedOnly: isGlobalInbox });
@@ -100,18 +99,19 @@ export async function voiceNotesView(container, { battleId = null, roundId = nul
   async function renderList() {
     if (!notes.length) {
       listEl.replaceChildren(
-        h('div', { class: 'empty-state-wrap empty' },
+        h('div', { class: 'empty-state-wrap empty fade-in' },
           h('div', { class: 'empty-state-icon' }, '🎙️'),
-          h('div', { class: 'empty-state-title' }, 'Tape Deck Empty'),
+          h('div', { class: 'empty-state-title' }, 'No recordings yet.'),
           h('div', { class: 'empty-state-desc' }, isGlobalInbox
-            ? 'No unassigned audio takes recorded yet. Click "Record Mic" to capture your vocal flows.'
-            : 'No flow takes recorded for this battle yet. Practice cadences and delivery.')
+            ? 'Your recorded ideas will appear here.'
+            : 'No flow takes recorded for this round yet. Your recorded ideas will appear here.')
         )
       );
       return;
     }
     const cards = await Promise.all(notes.map(renderVoiceCard));
     listEl.replaceChildren(...cards);
+    cards.forEach((c) => c.classList.add('fade-in'));
   }
 
   container.replaceChildren(
@@ -122,7 +122,7 @@ export async function voiceNotesView(container, { battleId = null, roundId = nul
       listEl)
   );
 
-  renderList();
+  await reload();
   return {
     destroy: () => {
       if (recorder.isRecording()) recorder.stop();

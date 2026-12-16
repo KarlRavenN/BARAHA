@@ -115,13 +115,15 @@ export async function voiceInboxView(container) {
     if (!all.length) {
       listEl.replaceChildren(h('div', { class: 'empty-state-wrap empty fade-in' },
         h('div', { class: 'empty-state-icon' }, '🎙️'),
-        h('div', { class: 'empty-state-title' }, 'No voice recordings yet.'),
+        h('div', { class: 'empty-state-title' }, 'No recordings yet.'),
+        h('div', { class: 'empty-state-desc' }, 'Your recorded ideas will appear here.'),
         h('button', { class: 'primary', type: 'button', onclick: () => recorder.start() }, 'Record your first voice memo')));
       return;
     }
     if (!rows.length) {
       listEl.replaceChildren(h('div', { class: 'empty-state-wrap empty fade-in' },
-        h('div', { class: 'empty-state-title' }, 'No recordings match your search.')));
+        h('div', { class: 'empty-state-title' }, 'No matches found.'),
+        h('div', { class: 'empty-state-desc' }, 'Try another keyword.')));
       return;
     }
     const cards = await Promise.all(rows.map(card));

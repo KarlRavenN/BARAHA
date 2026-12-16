@@ -302,13 +302,13 @@
 .auth-form {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 18px;
 }
 
 .auth-field {
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 8px;
 }
 
 .auth-field label {
@@ -326,10 +326,11 @@
   color: #f5f3f2;
   font-family: var(--font-ui);
   font-size: 15px;
-  padding: 12px 14px;
+  line-height: 1.4;
+  padding: 13px 15px;
   width: 100%;
   box-sizing: border-box;
-  transition: border-color 120ms ease, background 120ms ease;
+  transition: border-color 180ms ease, background 180ms ease, box-shadow 180ms ease;
   outline: none;
   box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35);
 }
@@ -339,7 +340,7 @@
   background: #301519;
   box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35), 0 0 0 1px var(--a-focus);
 }
-.auth-input::placeholder { color: rgba(214, 190, 190, 0.42); }
+.auth-input::placeholder { color: rgba(212, 208, 208, 0.54); }
 
 /* OTP input */
 .auth-otp-input {
@@ -677,3 +678,142 @@
 .auth-back-btn:hover { filter: brightness(1.18); transform: none; }
 .auth-back-btn:active { transform: scale(0.92); }
 .auth-back-btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+/* Registration Terms & Conditions row */
+.auth-terms-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: -2px;
+  cursor: pointer;
+  user-select: none;
+}
+.auth-terms-checkbox {
+  appearance: none;
+  -webkit-appearance: none;
+  flex: 0 0 auto;
+  width: 17px;
+  height: 17px;
+  margin: 2px 0 0;
+  border-radius: 4px;
+  border: 1.5px solid rgba(255, 255, 255, 0.45);
+  background: rgba(22, 14, 15, 0.72);
+  cursor: pointer;
+  position: relative;
+  transition: border-color 180ms ease, background-color 180ms ease, box-shadow 180ms ease;
+}
+.auth-terms-checkbox:hover {
+  border-color: rgba(255, 255, 255, 0.8);
+}
+.auth-terms-checkbox:checked {
+  background: #161414;
+  border-color: #fff;
+}
+.auth-terms-checkbox:checked::after {
+  content: '';
+  position: absolute;
+  left: 4.5px;
+  top: 1.5px;
+  width: 4.5px;
+  height: 8.5px;
+  border: solid #fff;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.auth-terms-checkbox:focus-visible {
+  outline: 2px solid #f3dede;
+  outline-offset: 2px;
+}
+.auth-terms-text {
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: rgba(245, 238, 236, 0.86);
+}
+.auth-terms-text .auth-link-btn {
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+/* Subtle bottom-right version label */
+.auth-version {
+  position: fixed;
+  right: 20px;
+  bottom: 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 1px;
+  pointer-events: none;
+  user-select: none;
+  opacity: 0.48;
+  z-index: 2;
+}
+.auth-version-name {
+  font-family: var(--font-subhead);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  color: var(--text-dim);
+}
+.auth-version-num {
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
+  color: var(--text-faint);
+}
+@media (max-width: 980px) {
+  .auth-version {
+    position: static;
+    align-items: center;
+    padding: 4px 0 20px;
+  }
+}
+
+/* Legal (Terms & Privacy) modal */
+.scrim.scrim-top {
+  z-index: 10050;
+}
+.modal.legal-modal {
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-top: 3px solid var(--red);
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.78);
+  width: min(520px, 100%);
+}
+.legal-modal-header {
+  margin-bottom: 16px;
+}
+.legal-modal-kicker {
+  display: block;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  color: var(--red-text);
+  margin-bottom: 4px;
+}
+.legal-modal-header h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 28px;
+  letter-spacing: 0.04em;
+  color: var(--white);
+}
+.legal-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-height: 54vh;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+.legal-section h3 {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--white);
+  margin: 0 0 4px;
+}
+.legal-section p {
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--text-dim);
+  margin: 0;
+}

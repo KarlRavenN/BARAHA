@@ -1,4 +1,4 @@
-import { h, toast, confirmDialog, formDialog } from '../core/ui.js';
+import { h, toast, confirmDialog, formDialog, skeleton } from '../core/ui.js';
 import { backButton } from '../components/back-button.js';
 import { formatDate } from '../core/util.js';
 import * as store from '../core/store.js';
@@ -55,6 +55,7 @@ export async function opponentFormDialog(initial = {}) {
 }
 
 export async function opponentsView(root) {
+  root.replaceChildren(h('div', { class: 'page' }, skeleton(3, 'skeleton-card')));
   let opponents = await store.listOpponents();
   let selectedOpponentId = opponents.length ? opponents[0].id : null;
 

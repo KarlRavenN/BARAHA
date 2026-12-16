@@ -536,6 +536,7 @@ export async function workspaceView(root, { id, round, section = 'rhymes' }) {
       mobileSheetBackdrop.classList.remove('active');
       reopenPill.style.display = 'inline-flex';
       togglePanelBtn.textContent = 'Show Supporting Tools ◨';
+      placeBubble();
     } else {
       workspaceSupporting.classList.remove('is-collapsed');
       workspaceSupporting.style.display = '';
@@ -569,10 +570,34 @@ export async function workspaceView(root, { id, round, section = 'rhymes' }) {
   try { bubbleState = { ...bubbleState, ...(JSON.parse(localStorage.getItem(BUBBLE_KEY)) || {}) }; } catch {}
   const saveBubble = () => { try { localStorage.setItem(BUBBLE_KEY, JSON.stringify(bubbleState)); } catch {} };
 
+  let idleTimer = null;
+  function bumpBubbleIdle() {
+    reopenPill.classList.remove('is-idle');
+    clearTimeout(idleTimer);
+    if (isMobileViewport() && isPanelCollapsed) {
+      idleTimer = setTimeout(() => {
+        if (!bDrag && isMobileViewport() && isPanelCollapsed) {
+          reopenPill.classList.add('is-idle');
+        }
+      }, 3500);
+    }
+  }
+
   function placeBubble() {
     if (!isMobileViewport()) {
       ['left', 'top', 'right', 'bottom'].forEach((k) => reopenPill.style.removeProperty(k));
+      reopenPill.classList.remove('is-tucked', 'is-idle');
+      clearTimeout(idleTimer);
+      const editorBar = editorHost.querySelector('.editor-bar');
+      if (editorBar) {
+        const completeBtn = editorBar.querySelector('.mark-complete-toolbar-btn');
+        if (completeBtn) editorBar.insertBefore(reopenPill, completeBtn);
+        else editorBar.appendChild(reopenPill);
+      }
       return;
+    }
+    if (reopenPill.parentNode !== workspaceMain) {
+      workspaceMain.prepend(reopenPill);
     }
     const vw = window.innerWidth, vh = window.innerHeight;
     const y = clampN(bubbleState.y ?? vh - 230, 70, vh - BUBBLE - 90);
@@ -584,11 +609,13 @@ export async function workspaceView(root, { id, round, section = 'rhymes' }) {
     reopenPill.style.setProperty('top', `${y}px`, 'important');
     reopenPill.style.setProperty('right', 'auto', 'important');
     reopenPill.style.setProperty('bottom', 'auto', 'important');
+    bumpBubbleIdle();
   }
 
   let justDragged = false;
   function bubbleTap() {
     if (justDragged) return;
+    bumpBubbleIdle();
     if (bubbleState.tucked && isMobileViewport()) { // the visible sliver brings it back out
       bubbleState.tucked = false; saveBubble(); placeBubble(); return;
     }
@@ -596,7 +623,10 @@ export async function workspaceView(root, { id, round, section = 'rhymes' }) {
   }
 
   let bDrag = null;
+  reopenPill.addEventListener('pointerenter', bumpBubbleIdle);
+  reopenPill.addEventListener('focus', bumpBubbleIdle);
   reopenPill.addEventListener('pointerdown', (e) => {
+    bumpBubbleIdle();
     if (!isMobileViewport()) return;
     const r = reopenPill.getBoundingClientRect();
     bDrag = { id: e.pointerId, x: e.clientX, y: e.clientY, left: r.left, top: r.top, moved: false };
@@ -769,6 +799,7 @@ export async function workspaceView(root, { id, round, section = 'rhymes' }) {
   });
 
   await editorInstance.ready;
+  placeBubble();
   editorInstance.focus();
 
   // Mount Find in Round bar (Ctrl+F) docked inside the writing area
@@ -803,6 +834,8 @@ export async function workspaceView(root, { id, round, section = 'rhymes' }) {
 
   return {
     destroy: async () => {
+      clearTimeout(idleTimer);
+      window.removeEventListener('resize', placeBubble);
       divider.removeEventListener('mousedown', onMouseDown);
       window.removeEventListener('mousemove', onMouseMove);
       window.removeEventListener('mouseup', onMouseUp);

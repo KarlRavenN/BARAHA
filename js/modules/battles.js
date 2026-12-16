@@ -1,10 +1,11 @@
-import { h, toast, confirmDialog } from '../core/ui.js';
+import { h, toast, confirmDialog, skeleton } from '../core/ui.js';
 import { go } from '../core/router.js';
 import { formatDate } from '../core/util.js';
 import * as store from '../core/store.js';
 import { battleFormDialog } from './battle-form.js';
 
 export async function battlesView(root) {
+  root.replaceChildren(h('div', { class: 'page' }, skeleton(3, 'skeleton-card')));
   let all = await store.listBattles();
   const f = { q: '', show: 'active' };   // show: active | archived | all
 
@@ -57,10 +58,10 @@ export async function battlesView(root) {
     const rows = all.filter((b) => (f.show === 'all' || (f.show === 'archived') === b.archived)
       && (!q || [b.title, b.opponentName, b.league, b.location].some((x) => (x || '').toLowerCase().includes(q))));
     listEl.replaceChildren(rows.length ? h('div', { class: 'list' }, rows.map(row))
-      : h('div', { class: 'empty-state-wrap empty' },
+      : h('div', { class: 'empty-state-wrap empty fade-in' },
           h('div', { class: 'empty-state-icon' }, '🎤'),
-          h('div', { class: 'empty-state-title' }, all.length ? 'No Matches Found' : "The Wall's Empty"),
-          h('div', { class: 'empty-state-desc' }, all.length ? 'No battles match your search or active filter.' : 'Start your first battle matchup and prepare your rounds.'),
+          h('div', { class: 'empty-state-title' }, all.length ? 'No matches found.' : 'No battles yet.'),
+          h('div', { class: 'empty-state-desc' }, all.length ? 'Try another keyword.' : 'Start your first battle.'),
           !all.length ? h('button', { class: 'primary', onclick: async () => {
             const v = await battleFormDialog(); if (!v) return;
             const { battle } = await store.createBattle(v); toast('Battle created'); go(`/battle/${battle.id}/1/final`);
